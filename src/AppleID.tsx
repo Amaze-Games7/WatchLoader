@@ -2,16 +2,13 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import "./AppleID.css";
 import { invoke } from "@tauri-apps/api/core";
 import { emit, listen } from "@tauri-apps/api/event";
-import { load } from "@tauri-apps/plugin-store";
 import { Modal } from "./components/Modal";
 import { TwoFactorDialog, type TwoFactorRequest, type TwoFactorResponse } from "./components/TwoFactorDialog";
 import { toast } from "sonner";
-import { useStore } from "./StoreContext";
 import { useError } from "./ErrorContext";
 import { Certificate } from "./pages/Certificates";
 import { useTranslation } from "react-i18next";
 
-const storePromise = load("data.json");
 
 export const AppleID = ({
   loggedInAs,
@@ -23,11 +20,9 @@ export const AppleID = ({
   noKeyringAvailable: boolean;
 }) => {
   const { t } = useTranslation();
-  const [storedIds, setStoredIds] = useState<string[]>([]);
   const [forceUpdateIds, setForceUpdateIds] = useState<number>(0);
   const [emailInput, setEmailInput] = useState<string>("");
   const [passwordInput, setPasswordInput] = useState<string>("");
-  const [saveCredentials, setSaveCredentials] = useState<boolean>(false);
   const [tfaRequest, setTfaRequest] = useState<TwoFactorRequest | null>(null);
   const activeTfa = useRef<TwoFactorRequest | null>(null);
   const tfaSending = useRef(false);
@@ -35,11 +30,6 @@ export const AppleID = ({
   const [listenersReady, setListenersReady] = useState(false);
   const [loginPending, setLoginPending] = useState(false);
   const loginInProgress = useRef(false);
-  const [addAccountOpen, setAddAccountOpen] = useState<boolean>(false);
-  const [anisetteServer] = useStore<string>(
-    "anisetteServer",
-    "ani.jkcoxson.com",
-  );
   const [certs, setCerts] = useState<Certificate[] | null>(null);
   const [selectedSerials, setSelectedSerials] = useState<string[]>([]);
   const [chooseCertsOpen, setChooseCertsOpen] = useState<boolean>(false);
@@ -50,19 +40,10 @@ export const AppleID = ({
       let account = await invoke<string | null>("logged_in_as");
       setLoggedInAs(account);
     };
-    let getStoredIds = async () => {
-      const store = await storePromise;
-      let ids = (await store.get<string[]>("ids")) ?? [];
-      setStoredIds(ids);
-    };
 
     getLoggedInAs();
-    getStoredIds();
   }, [forceUpdateIds]);
 
-  useEffect(() => {
-    setSelectedSerials(certs?.map((c) => c.serialNumber) ?? []);
-  }, [certs]);
 
   const clearTwoFactor = useCallback(() => {
     activeTfa.current = null;
@@ -184,73 +165,8 @@ export const AppleID = ({
             </div>
           </div>
         )}
-        {storedIds.length > 0 && (
-          <div className="stored-ids">
-            <h3 style={{ margin: 0 }}>{t("apple_id.saved_logins")}</h3>
-            <div className="stored-container card">
-              {storedIds.map((id) => (
-                <div key={id} className="stored">
-                  <div className="stored-email">{id}</div>
-                  <div className="action-row">
-                    {!loggedInAs && (
-                      <button
-                        type="button"
-                        className="action-button primary"
-                        disabled={!listenersReady || loginPending}
-                        onClick={() => {
-                          runLogin(async () => {
-                            try {
-                              await invoke("login_stored", {
-                                email: id,
-                                anisetteServer,
-                              });
-                            } finally {
-                              // A missing keyring entry removes stale saved metadata.
-                              setForceUpdateIds((v) => v + 1);
-                            }
-                          });
-                        }}
-                      >
-                        {t("apple_id.sign_in")}
-                      </button>
-                    )}
-                    <button
-                      type="button"
-                      className="action-button danger"
-                      onClick={async () => {
-                        let promise = async () => {
-                          await invoke("delete_account", { email: id });
-                          setForceUpdateIds((v) => v + 1);
-                        };
-                        toast.promise(promise, {
-                          loading: t("apple_id.deleting"),
-                          error: (e) => err(t("apple_id.deletion_failed"), e),
-                          success: t("apple_id.deleted_success"),
-                        });
-                      }}
-                    >
-                      {t("common.delete")}
-                    </button>
-                  </div>
-                </div>
-              ))}
-              {!addAccountOpen && (
-                <div
-                  className="stored add-account"
-                  onClick={() => {
-                    setAddAccountOpen(true);
-                  }}
-                >
-                  {t("apple_id.add_account")}
-                </div>
-              )}
-            </div>
-          </div>
-        )}
-        {((loggedInAs === null && storedIds.length === 0) ||
-          addAccountOpen) && (
+        {loggedInAs === null && (
           <div className="new-login">
-            {storedIds.length > 0 && <h3>{t("apple_id.new_login")}</h3>}
             <form
               className="credentials"
               onSubmit={async (e) => {
@@ -264,11 +180,11 @@ export const AppleID = ({
                 //   return;
                 // }
                 runLogin(async () => {
+                  setPasswordInput("");
                   await invoke("login_new", {
                     email: emailInput,
                     password: passwordInput,
-                    saveCredentials,
-                    anisetteServer,
+                    anisetteServer: "ani.jkcoxson.com",
                   });
                   setForceUpdateIds((v) => v + 1);
                 });
@@ -286,33 +202,11 @@ export const AppleID = ({
                 value={passwordInput}
                 onChange={(e) => setPasswordInput(e.target.value)}
               />
-              {noKeyringAvailable ? (
-                <p className="settings-hint credentials-warning">
-                  {t("apple_id.no_keyring_available")}
-                </p>
-              ) : (
-                <div className="save-credentials">
-                  <input
-                    type="checkbox"
-                    id="save-credentials"
-                    checked={saveCredentials}
-                    onChange={(e) => setSaveCredentials(e.target.checked)}
-                  />
-                  <label htmlFor="save-credentials">
-                    {t("apple_id.save_credentials")}
-                  </label>
-                </div>
-              )}
-              <button type="submit" disabled={!listenersReady || loginPending}>{t("apple_id.login")}</button>
-              {addAccountOpen && storedIds.length > 0 && (
-                <button
-                  onClick={() => {
-                    setAddAccountOpen(false);
-                  }}
-                >
-                  {t("common.cancel")}
-                </button>
-              )}
+              <p className="settings-hint">
+                {noKeyringAvailable ? "Unlock the system keychain to sign in." :
+                  "WatchLoader handles your password for this sign-in. It uses ani.jkcoxson.com for authentication headers and the system keychain for signing data."}
+              </p>
+              <button type="submit" disabled={noKeyringAvailable || !listenersReady || loginPending}>{t("apple_id.login")}</button>
             </form>
           </div>
         )}

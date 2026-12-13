@@ -46,7 +46,7 @@ artifacts="$repository/artifacts/macos"
 mkdir -p "$artifacts"
 # Clear only this helper's own output, so a failed run cannot leave an older
 # artifact looking like the result of this one.
-rm -f "$artifacts"/WatchBridge*.zip "$artifacts"/WatchBridge*.dmg \
+rm -f "$artifacts"/WatchLoader*.zip "$artifacts"/WatchLoader*.dmg \
       "$artifacts/BUILD.json" "$artifacts/SHA256SUMS.txt" "$artifacts/LICENSES.zip"
 
 version="$(python3 -c 'import json,sys; print(json.load(open("src-tauri/tauri.conf.json"))["version"])')"
@@ -67,7 +67,7 @@ app_zip=""
 app_dmg=""
 if [[ $build_executable -eq 1 ]]; then
     bun run tauri build --bundles app --config src-tauri/ci.conf.json -- --locked
-    app_path="$repository/src-tauri/target/release/bundle/macos/WatchBridge.app"
+    app_path="$repository/src-tauri/target/release/bundle/macos/WatchLoader.app"
     if [[ ! -d "$app_path" ]]; then
         echo "expected app bundle at $app_path" >&2
         exit 1
@@ -84,13 +84,13 @@ if [[ $build_executable -eq 1 ]]; then
     codesign --force --deep --sign - "$app_path"
     codesign --verify --deep --strict "$app_path"
     # ditto keeps bundle metadata and the executable bit; plain zip does not.
-    ditto -c -k --sequesterRsrc --keepParent "$app_path" "$artifacts/WatchBridge.zip"
-    app_zip="$artifacts/WatchBridge.zip"
+    ditto -c -k --sequesterRsrc --keepParent "$app_path" "$artifacts/WatchLoader.zip"
+    app_zip="$artifacts/WatchLoader.zip"
 
     # Build the disk image from the already signed bundle, so the DMG contains the
     # signed app rather than a copy made before signing.
-    app_dmg="$artifacts/WatchBridge-${version}-${arch}.dmg"
-    hdiutil create -quiet -volname "WatchBridge" -srcfolder "$app_path" \
+    app_dmg="$artifacts/WatchLoader-${version}-${arch}.dmg"
+    hdiutil create -quiet -volname "WatchLoader" -srcfolder "$app_path" \
         -ov -format UDZO "$app_dmg"
 fi
 
@@ -128,8 +128,8 @@ report = {
     "physicallyValidated": False,
     "licenseReview": "pending-signing-dependency-clarification; see LICENSES.zip",
     "licensesSha256": digest(root / "LICENSES.zip"),
-    "appArchive": "WatchBridge.zip" if app_zip else None,
-    "appArchiveSha256": digest(root / "WatchBridge.zip") if app_zip else None,
+    "appArchive": "WatchLoader.zip" if app_zip else None,
+    "appArchiveSha256": digest(root / "WatchLoader.zip") if app_zip else None,
     "diskImage": pathlib.Path(app_dmg).name if app_dmg else None,
     "diskImageSha256": digest(pathlib.Path(app_dmg)) if app_dmg else None,
 }
@@ -138,7 +138,7 @@ report = {
 lines = [f'{digest(root / "BUILD.json")}  BUILD.json',
          f'{digest(root / "LICENSES.zip")}  LICENSES.zip']
 if app_zip:
-    lines.append(f'{digest(root / "WatchBridge.zip")}  WatchBridge.zip')
+    lines.append(f'{digest(root / "WatchLoader.zip")}  WatchLoader.zip')
 if app_dmg:
     dmg = pathlib.Path(app_dmg)
     lines.append(f'{digest(dmg)}  {dmg.name}')

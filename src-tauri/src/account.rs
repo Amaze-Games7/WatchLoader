@@ -35,37 +35,11 @@ pub async fn login_new(
     email: String,
     password: String,
     anisette_server: String,
-    save_credentials: bool,
 ) -> Result<(), AppError> {
     let account = login(&handle, &window, &email, &password, anisette_server).await?;
     let mut sideloader_guard = sideloader_state.lock().unwrap();
     *sideloader_guard = Some(account);
 
-    if save_credentials {
-        let pass_entry = Entry::new(KEYRING_SERVICE, &email).map_err(|e| {
-            AppError::KeyringWithMessage(
-                "Failed to create entry for credentials".into(),
-                e.to_string(),
-            )
-        })?;
-        pass_entry.set_password(&password).map_err(|e| {
-            AppError::KeyringWithMessage("Failed to save credentials".into(), e.to_string())
-        })?;
-        let store = handle
-            .store("data.json")
-            .map_err(|e| AppError::Misc(format!("Failed to get store: {:?}", e)))?;
-        let mut existing_ids = store
-            .get("ids")
-            .unwrap_or_else(|| Value::Array(vec![]))
-            .as_array()
-            .cloned()
-            .unwrap_or_else(std::vec::Vec::new);
-        let value = Value::String(email.clone());
-        if !existing_ids.contains(&value) {
-            existing_ids.push(value);
-        }
-        store.set("ids", Value::Array(existing_ids));
-    }
     Ok(())
 }
 
@@ -264,18 +238,17 @@ async fn login(
         }
     };
 
-    let anisette_url = if !anisette_server.starts_with("http") {
-        format!("https://{}", anisette_server)
-    } else {
-        anisette_server
-    };
+    if anisette_server != "ani.jkcoxson.com" {
+        return Err(AppError::Misc("Unapproved authentication helper".into()));
+    }
+    let anisette_url = "https://ani.jkcoxson.com";
 
     let mut account = AppleAccount::builder(&email.to_lowercase())
         .anisette_provider(
             RemoteV3AnisetteProvider::default()?
                 .set_serial_number("0".to_string())
                 .set_storage(create_sideloading_storage(app)?)
-                .set_url(&anisette_url),
+                .set_url(anisette_url),
         )
         .fallback_client_identity(Some(apple_client_identity()))
         .login(password, Box::new(tfa_closure))

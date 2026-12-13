@@ -24,17 +24,6 @@ type SettingsProps = {
   checkKeyring: () => Promise<void>;
 };
 
-let anisetteServers = [
-  ["ani.jkcoxson.com", "jkcoxson (third-party)"],
-  ["ani.sidestore.io", "SideStore (.io)"],
-  ["ani.stikstore.app", "StikStore"],
-  ["ani.sidestore.app", "SideStore (.app)"],
-  ["ani.sidestore.zip", "SideStore (.zip)"],
-  ["ani.846969.xyz", "SideStore (.xyz)"],
-  ["ani.neoarz.xyz", "neoarz"],
-  ["ani.xu30.top", "SteX"],
-  ["anisette.wedotstud.io", "WE. Studio"],
-];
 export const Settings = ({
   ensureSelectedDevice,
   setSelectedDevice,
@@ -43,15 +32,6 @@ export const Settings = ({
   checkKeyring,
 }: SettingsProps) => {
   const { t } = useTranslation();
-  const [anisetteServer, setAnisetteServer] = useStore<string>(
-    "anisetteServer",
-    "ani.jkcoxson.com",
-  );
-
-  const [overrideKeyring, setOverrideKeyring] = useStore<boolean>(
-    "overrideKeyring",
-    false,
-  );
   // const [appIdDeletion, setAppIdDeletion] = useStore<boolean>(
   //   "appIdDeletion",
   //   false,
@@ -85,10 +65,6 @@ export const Settings = ({
   const { err } = useError();
   const { confirm } = useDialog();
 
-  const anisetteOptions = anisetteServers.map(([value, label]) => ({
-    value,
-    label,
-  }));
   const logLevelOptions = [
     // { value: String(LogLevel.Trace), label: "Trace" },
     { value: String(LogLevel.Debug), label: t("settings.debug") },
@@ -129,29 +105,12 @@ export const Settings = ({
     return () => window.removeEventListener("keydown", handler);
   }, [platform]);
 
-  useEffect(() => {
-    (async () => {
-      await invoke("force_disable_keyring", { force: overrideKeyring });
-      checkKeyring();
-    })();
-  }, [overrideKeyring]);
+  useEffect(() => { void checkKeyring(); }, []);
 
   return (
     <>
       <div className="settings-container">
-        <Dropdown
-          label={t("settings.anisette_server")}
-          labelId="anisette-label"
-          options={anisetteOptions}
-          value={anisetteServer}
-          onChange={setAnisetteServer}
-          allowCustom
-          defaultCustomValue="ani.yourserver.com"
-          customPlaceholder={t("settings.custom_anisette_placeholder")}
-          customLabel={t("settings.custom_anisette")}
-          customToggleLabel={t("settings.use_custom_anisette")}
-          presetToggleLabel={t("settings.back_preset_servers")}
-        />
+        <p>Authentication helper: https://ani.jkcoxson.com · System keychain required</p>
         <div>
           <Dropdown
             label={t("app.language")}
@@ -297,21 +256,6 @@ export const Settings = ({
             )}
           </div>
         </Modal>
-        <div>
-          <label className="settings-label">
-            {t("settings.dont_use_keyring")}
-            <input
-              type="checkbox"
-              checked={overrideKeyring}
-              onChange={(e) => {
-                setOverrideKeyring(e.target.checked);
-              }}
-            />
-          </label>
-          <span className="settings-hint">
-            {t("settings.dont_use_keyring_message")}
-          </span>
-        </div>
         {/* <div>
           <label className="settings-label">
             Allow App ID deletion:

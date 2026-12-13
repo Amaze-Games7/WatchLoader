@@ -313,7 +313,31 @@ pub(crate) struct Original {
     directory: std::path::PathBuf,
     path: std::path::PathBuf,
     watch: bool,
+    pub(crate) mitt_track: bool,
 }
+
+fn matches_mitt_track(bundles: &[(String, String)]) -> bool {
+    // Archive identities are sorted by plist path. Match the current two-target project.
+    matches!(bundles, [(phone, id), (watch, companion)]
+        if phone == "Payload/MittTrack.app/Info.plist"
+        && id == "com.mitttrack.MittTrack"
+        && watch == "Payload/MittTrack.app/Watch/MittTrack Watch App.app/Info.plist"
+        && companion == "com.mitttrack.MittTrack.watchkitapp")
+}
+
+#[test]
+fn mitt_track_requires_both_expected_targets() {
+    let mut bundles = vec![
+        ("Payload/MittTrack.app/Info.plist".into(), "com.mitttrack.MittTrack".into()),
+        ("Payload/MittTrack.app/Watch/MittTrack Watch App.app/Info.plist".into(),
+         "com.mitttrack.MittTrack.watchkitapp".into()),
+    ];
+    assert!(matches_mitt_track(&bundles));
+    assert!(!matches_mitt_track(&bundles[..1]));
+    bundles[1].1.push_str(".other");
+    assert!(!matches_mitt_track(&bundles));
+}
+
 impl Original {
     pub(crate) fn retain(
         source: &std::path::Path,
@@ -333,6 +357,7 @@ impl Original {
             directory,
             path: std::path::PathBuf::new(),
             watch: false,
+            mitt_track: false,
         };
         let identity =
             crate::renewal::archive::retain(source, &original.directory).map_err(|_| {
@@ -344,6 +369,7 @@ impl Original {
             crate::error::AppError::Misc("Unable to verify the original IPA".into())
         })?;
         original.watch = identity.has_watch;
+        original.mitt_track = matches_mitt_track(&identity.bundles);
         Ok(original)
     }
     pub(crate) fn has_watch(&self) -> bool {

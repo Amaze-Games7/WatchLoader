@@ -19,7 +19,7 @@ import "./WatchBridge.css";
 
 type WatchStatus = { name: string; paired: boolean; developerMode: boolean | null; switchRevealed: boolean };
 type InstallState = "idle" | "validating" | "installing" | "done" | "failed";
-const repo = "https://github.com/AdminZachary/WatchBridge";
+const repo = "https://github.com/Amaze-Games7/WatchLoader";
 const message = (error: unknown): string => localizeError(error);
 
 export default function App() {
@@ -34,8 +34,9 @@ export default function App() {
   const [installStartedAt, setInstallStartedAt] = useState(0);
   const activeInstall = useRef<string | null>(null);
   const [ipa, setIpa] = useState<string | null>(null);
+  const [mittTrackOnly, setMittTrackOnly] = useState(true);
   const [version, setVersion] = useState("");
-  const [noKeyring, setNoKeyring] = useState(false);
+  const [noKeyring, setNoKeyring] = useState(true);
   const [certificates, setCertificates] = useState(false);
   const [advanced, setAdvanced] = useState(false);
   const refreshDevices = useRef<(() => void) | null>(null);
@@ -81,7 +82,7 @@ export default function App() {
         if (payload.stage !== "preparing") setInstallState("installing");
       });
       if (activeInstall.current !== requestId) return;
-      await invoke("watch_sideload_operation", { appPath: ipa, requestId });
+      await invoke("watch_sideload_operation", { appPath: ipa, requestId, mittTrackOnly });
       if (activeInstall.current === requestId) setInstallState("done");
     } catch (error) { if (activeInstall.current === requestId) { setInstallError(message(error)); setInstallState("failed"); } }
     finally { activeInstall.current = null; unlisten?.(); inFlight.current = false; setBusy(null); }
@@ -92,7 +93,7 @@ export default function App() {
   return (
     <main className="wb-app">
       <header className="wb-header">
-        <div className="wb-brand"><span className="wb-mark" aria-hidden="true"><i /></span><div><strong>WatchBridge</strong><span>{t("wb.header_sub")}</span></div></div>
+        <div className="wb-brand"><span className="wb-mark" aria-hidden="true"><i /></span><div><strong>WatchLoader</strong><span>{t("wb.header_sub")}</span></div></div>
         <div className="wb-header-right"><span className="wb-preview">v{version}</span><button onClick={() => openLink(repo)}>{t("wb.repo_link")}</button></div>
       </header>
       <div className="wb-layout">
@@ -118,6 +119,10 @@ export default function App() {
           </section>
           <section className="wb-card wb-step">
             <div className="wb-step-heading"><span className="wb-step-number">02</span><div><h2>{t("wb.s2_title")}</h2><p>{t("wb.s2_sub")}</p></div></div>
+            <div className="wb-note">
+              <label><input type="checkbox" checked={mittTrackOnly} disabled={busy !== null} onChange={event => { setMittTrackOnly(event.target.checked); setIpa(null); setInstallState("idle"); setInstallError(""); }} /> Check MittTrack bundle IDs before signing</label>
+              {mittTrackOnly && <p><button onClick={() => openLink("https://github.com/Amaze-Games7/MittTrack/actions/workflows/mitttrack-ipa.yml")}>Open MittTrack builds ↗</button> Unzip MittTrack-device.zip and select MittTrack.ipa for both devices.</p>}
+            </div>
             <div className="wb-file"><span className="wb-file-icon" aria-hidden="true">↥</span><div><strong>{ipa ? ipa.split(/[\\/]/).pop() : t("wb.file_pick")}</strong><p>{ipa ? t("wb.file_chosen") : t("wb.file_hint")}</p></div><button disabled={busy !== null} onClick={async () => { try { const path = await openFileDialog({ multiple: false, filters: [{ name: t("wb.file_filter"), extensions: ["ipa"] }] }); if (typeof path === "string") { setIpa(path); setInstallState("idle"); setInstallError(""); } } catch (error) { setInstallError(message(error)); } }}>{ipa ? t("wb.btn_change") : t("wb.btn_pick")}</button></div>
             {usb && <p className="wb-note">{t("wb.wifi_speed_hint")}</p>}
             <div className="wb-install-footer"><div><strong>{installState === "validating" ? t("wb.inst_validating") : installState === "installing" ? t("wb.inst_installing") : t("wb.inst_ready")}</strong><p>{t("wb.inst_note")}</p></div><button className="wb-primary" disabled={!ipa || !account || !device || busy !== null} onClick={() => void install()}>{busy === "install" ? t("wb.btn_install_busy") : t("wb.btn_install")}</button></div>

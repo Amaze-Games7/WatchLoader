@@ -351,6 +351,7 @@ async fn sideload_with_report(
 /// WatchBridge accepts companion IPAs only; retain the checked source through installation.
 #[tauri::command]
 pub async fn watch_sideload_operation(
+    mitt_track_only: bool,
     window: Window,
     device_state: State<'_, DeviceInfoMutex>,
     sideloader_state: State<'_, SideloaderMutex>,
@@ -366,6 +367,11 @@ pub async fn watch_sideload_operation(
     let directory = op.fail_if_err("validate", window.app_handle().path().app_data_dir().map_err(|_| AppError::Misc("err.app_data_dir".into())))?;
     let original = op.fail_if_err("validate", crate::manual_wifi::Original::retain(std::path::Path::new(&app_path), &directory))?;
     op.fail_if_err("validate", require_companion(original.has_watch()))?;
+    if mitt_track_only && !original.mitt_track {
+        return op.fail_if_err("validate", Err(AppError::Misc(
+            "Expected the MittTrack iPhone and Watch targets. Select MittTrack.ipa from your private build.".into()
+        )));
+    }
     op.complete("validate")?;
     op.start("install")?;
     op.fail_if_err("install", Box::pin(sideload_with_report(

@@ -1,3 +1,21 @@
+# WatchLoader for MittTrack
+
+This fork is an experimental desktop installer. The original WatchBridge documentation below describes upstream builds. Use this fork’s Actions artifacts instead. Upstream hardware test results do not cover this fork.
+
+1. In GitHub Actions, enable workflows if needed and run **Build macOS** on main. For an Intel Mac download **watchloader-macos-x86_64**. Extract the artifact and open the WatchLoader disk image. The app is ad-hoc signed, without Apple notarization.
+2. In the private MittTrack repository run **Build MittTrack IPA**. Extract **MittTrack-device.zip** once and leave the IPA intact. Keep this build private.
+3. Connect and trust your iPhone over USB. Keep the paired Watch nearby and unlocked. Follow the device preparation prompts and enable Developer Mode on both devices.
+4. Review the trust requirements below before signing in. Leave the MittTrack check enabled, select MittTrack.ipa and install. If asked to revoke certificates, cancel unless you understand which existing installations would be affected.
+5. Open both apps and confirm a test recording transfers. Repeat the build and install when testing changes. Automatic renewal is disabled.
+
+## Trust requirements
+
+WatchLoader processes the Apple Account password and verification code in its own process. Use a dedicated development account. The password-save option and filesystem fallback for signing storage are disabled. Signing material and provisioning state can persist in the system keychain. Device pairing data can persist locally. Sign out and quit after testing.
+
+The inherited authentication flow contacts Apple and uses ani.jkcoxson.com for Anisette headers. The helper receives provisioning material including an identifier and ADI data. A fixed HTTPS endpoint does not establish operator trust. The package check catches accidental selection by paths and IDs only. It cannot authenticate the author. Use only your own build. No independent security audit or device validation has been completed.
+
+---
+
 <div align="center">
 
 <img src="public/watchbridge.svg" width="104" alt="WatchBridge" />

@@ -285,11 +285,11 @@ impl GrandSlam {
     /// Build a reqwest client with the Apple root certificate
     ///
     /// # Arguments
-    /// - `debug`: DANGER, If true, accept invalid certificates and enable verbose connection logging
+    /// - `debug`: Ignored. Always verify server certificates.
     /// # Errors
     /// Returns an error if the reqwest client cannot be built
     pub fn build_reqwest_client(
-        debug: bool,
+        _debug: bool,
         proxy_url: Option<String>,
     ) -> Result<reqwest_middleware::ClientWithMiddleware, Report> {
         #[cfg(not(feature = "wasm"))]
@@ -298,8 +298,7 @@ impl GrandSlam {
         let client = ClientBuilder::new()
             .add_root_certificate(cert)
             .http1_title_case_headers()
-            .danger_accept_invalid_certs(debug)
-            .connection_verbose(debug)
+            .redirect(reqwest::redirect::Policy::none())
             // .pool_max_idle_per_host(0)
             .build()?;
         #[cfg(feature = "wasm")]
