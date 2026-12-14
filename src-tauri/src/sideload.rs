@@ -342,6 +342,7 @@ async fn sideload_with_report(
             false,
             None::<fn(f32) -> std::future::Ready<()>>,
             observer,
+            |bundle| report.record_profiles(bundle),
         )
         .await?;
 
@@ -352,39 +353,46 @@ async fn sideload_with_report(
 #[tauri::command]
 pub async fn watch_sideload_operation(
     mitt_track_only: bool,
+    artifact_id: Option<u64>,
     window: Window,
     device_state: State<'_, DeviceInfoMutex>,
     sideloader_state: State<'_, SideloaderMutex>,
     operation: State<'_, crate::wifi_pairing::PairingOperation>,
     app_path: String,
     request_id: Option<String>,
-) -> Result<(), AppError> {
+) -> Result<Option<(Option<i64>, Option<i64>)>, AppError> {
     let reporter = crate::install_progress::Reporter::new(&window, request_id.unwrap_or_default());
     reporter.emit(InstallProgress::stage(InstallStage::Preparing));
     let op = Operation::new("watch_sideload".into(), &window);
     op.start("validate")?;
     let _selection = op.fail_if_err("validate", operation.try_lock().map_err(|_| AppError::Misc("err.device_busy".into())))?;
     let directory = op.fail_if_err("validate", window.app_handle().path().app_data_dir().map_err(|_| AppError::Misc("err.app_data_dir".into())))?;
-    let original = op.fail_if_err("validate", crate::manual_wifi::Original::retain(std::path::Path::new(&app_path), &directory))?;
+    let original = if let Some(id) = artifact_id {
+        let bytes = op.fail_if_err("validate", crate::updates::download(id).await.map_err(AppError::Misc))?;
+        op.fail_if_err("validate", crate::manual_wifi::Original::stage(None, Some(&bytes), &directory))?
+    } else {
+        op.fail_if_err("validate", crate::manual_wifi::Original::retain(std::path::Path::new(&app_path), &directory))?
+    };
     op.fail_if_err("validate", require_companion(original.has_watch()))?;
-    if mitt_track_only && !original.mitt_track {
+    if (mitt_track_only || artifact_id.is_some()) && !original.mitt_track {
         return op.fail_if_err("validate", Err(AppError::Misc(
             "Expected the MittTrack iPhone and Watch targets. Select MittTrack.ipa from your private build.".into()
         )));
     }
     op.complete("validate")?;
     op.start("install")?;
+    let mut report = RenewalReport::default();
     op.fail_if_err("install", Box::pin(sideload_with_report(
         window.app_handle(),
         device_state,
         sideloader_state,
         original.path().to_string_lossy().into_owned(),
         false,
-        &mut RenewalReport::default(),
+        &mut report,
         &|update| reporter.emit(update),
     )).await)?;
     op.complete("install")?;
-    Ok(())
+    Ok(original.mitt_track.then_some((report.iphone_profile_expiry, report.watch_profile_expiry)))
 }
 
 fn require_companion(has_watch: bool) -> Result<(), AppError> {

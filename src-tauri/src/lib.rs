@@ -1,3 +1,4 @@
+mod updates;
 #[macro_use]
 mod account;
 #[macro_use]
@@ -78,6 +79,7 @@ pub fn run() {
             Ok(())
         })
         .invoke_handler(tauri::generate_handler![
+            updates::latest_mitttrack,
             login_new,
             invalidate_account,
             logged_in_as,

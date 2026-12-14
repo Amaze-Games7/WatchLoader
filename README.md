@@ -1,5 +1,13 @@
 # WatchLoader for MittTrack
 
+## Updates in 0.2.0
+
+Install [GitHub CLI](https://cli.github.com/) in the Development user environment and run `gh auth login --hostname github.com --web` in Terminal with the GitHub account that owns MittTrack. WatchLoader looks in /usr/local/bin, /opt/homebrew/bin and /usr/bin. GitHub CLI manages its own session. Sign in to Apple separately each time you open WatchLoader.
+
+Select your iPhone. Use **Check for updates** or enable the launch check. **Install latest build** fetches the latest successful main build, checks its GitHub SHA-256 digest and both target IDs, then signs and installs it. **Renew both apps** signs the same build again. If a newer build is still running, the latest successful build can be older than main. Local IPA selection remains available without GitHub CLI.
+
+The last successful installation dates come from the signed profiles. They are stored locally per phone and may be stale after an outside install or partial failure. The reminder appears inside WatchLoader in the final 24 hours. There is no background signing. After 30 days run the private workflow again if the download expired.
+
 This fork is an experimental desktop installer. The original WatchBridge documentation below describes upstream builds. Use this fork’s Actions artifacts instead. Upstream hardware test results do not cover this fork.
 
 1. In GitHub Actions, enable workflows if needed and run **Build macOS** on main. For an Intel Mac download **watchloader-macos-x86_64**. Extract the artifact and open the WatchLoader disk image. The app is ad-hoc signed, without Apple notarization.

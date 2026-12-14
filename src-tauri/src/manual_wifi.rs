@@ -343,6 +343,14 @@ impl Original {
         source: &std::path::Path,
         app_directory: &std::path::Path,
     ) -> Result<Self, crate::error::AppError> {
+        Self::stage(Some(source), None, app_directory)
+    }
+
+    pub(crate) fn stage(
+        source: Option<&std::path::Path>,
+        bytes: Option<&[u8]>,
+        app_directory: &std::path::Path,
+    ) -> Result<Self, crate::error::AppError> {
         let nonce = std::time::SystemTime::now()
             .duration_since(std::time::UNIX_EPOCH)
             .map_err(|_| {
@@ -358,6 +366,15 @@ impl Original {
             path: std::path::PathBuf::new(),
             watch: false,
             mitt_track: false,
+        };
+        let downloaded = original.directory.join("MittTrack.ipa");
+        let source = match (source, bytes) {
+            (Some(path), None) => path,
+            (None, Some(data)) => {
+                std::fs::write(&downloaded, data).map_err(|_| crate::error::AppError::Misc("Could not stage download".into()))?;
+                downloaded.as_path()
+            }
+            _ => return Err(crate::error::AppError::Misc("Choose one IPA source".into())),
         };
         let identity =
             crate::renewal::archive::retain(source, &original.directory).map_err(|_| {

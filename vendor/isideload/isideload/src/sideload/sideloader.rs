@@ -312,6 +312,7 @@ impl Sideloader {
             increased_memory_limit,
             progress_callback,
             &|_| {},
+            |_| {},
         )
         .await
     }
@@ -324,6 +325,7 @@ impl Sideloader {
         increased_memory_limit: bool,
         progress_callback: Option<F>,
         observer: &crate::sideload::progress::ProgressObserver<'_>,
+        on_signed: impl FnOnce(&Bundle) + Send,
     ) -> Result<Option<SpecialApp>, Report>
     where
         F: Fn(f32) -> Fut,
@@ -397,6 +399,7 @@ impl Sideloader {
         .context("Failed to install app on device")?;
 
         let signed_bundle = Bundle::new(signed_app_path.clone())?;
+        on_signed(&signed_bundle);
         let watch_apps = signed_bundle.watch_apps().to_vec();
 
         if !watch_apps.is_empty() {

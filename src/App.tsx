@@ -1,3 +1,4 @@
+import { MittTrackUpdates, type Build } from "./MittTrackUpdates";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { invoke } from "@tauri-apps/api/core";
 import { getVersion } from "@tauri-apps/api/app";
@@ -66,8 +67,10 @@ export default function App() {
     finally { inFlight.current = false; setBusy(null); }
   };
 
-  const install = async () => {
-    if (!account || !device || !ipa || inFlight.current) return;
+  const [revision, setRevision] = useState(0);
+  const deviceKey = device?.udid ? "mitttrack.receipt." + device.udid : "";
+  const install = async (build?: Build) => {
+    if (!account || !device || (!ipa && !build) || inFlight.current) return;
     const requestId = `install-${Date.now()}-${crypto.getRandomValues(new Uint32Array(2)).join("-")}`;
     inFlight.current = true;
     setBusy("install"); setInstallError(""); setInstallState("validating");
@@ -82,7 +85,16 @@ export default function App() {
         if (payload.stage !== "preparing") setInstallState("installing");
       });
       if (activeInstall.current !== requestId) return;
-      await invoke("watch_sideload_operation", { appPath: ipa, requestId, mittTrackOnly });
+      const dates = await invoke<(number | null)[] | null>("watch_sideload_operation", {
+        appPath: build ? "" : ipa, requestId, mittTrackOnly, artifactId: build?.id ?? null,
+      });
+      if (dates && deviceKey) {
+        try {
+          localStorage.setItem(deviceKey, JSON.stringify({ dates, id: build?.id, number: build?.number, installed: Date.now() }));
+          setRevision(v => v + 1);
+        } catch { toast.warning("Installed, but profile dates could not be saved."); }
+      }
+      if (build) setIpa(null);
       if (activeInstall.current === requestId) setInstallState("done");
     } catch (error) { if (activeInstall.current === requestId) { setInstallError(message(error)); setInstallState("failed"); } }
     finally { activeInstall.current = null; unlisten?.(); inFlight.current = false; setBusy(null); }
@@ -104,6 +116,8 @@ export default function App() {
           <p className="wb-sidebar-note">{t("wb.sidebar_note")}</p>
         </aside>
         <div className="wb-main">
+          <MittTrackUpdates deviceKey={deviceKey} revision={revision} busy={busy !== null}
+            ready={Boolean(device && account)} install={build => void install(build)} />
           <section className="wb-card wb-step">
             <div className="wb-step-heading"><span className="wb-step-number">01</span><div><h2>{t("wb.s1_title")}</h2><p>{t("wb.s1_sub")}</p></div><span className={`wb-status ${watch?.developerMode === true ? "is-ready" : ""}`}>{watch?.developerMode === true ? t("wb.status_on") : t("wb.status_wait")}</span></div>
             <ol className="wb-instructions"><li>{t("wb.s1_step1")}</li><li>{t("wb.s1_step2")}</li><li>{t("wb.s1_step3")}</li></ol>

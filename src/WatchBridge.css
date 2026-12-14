@@ -123,3 +123,8 @@ fieldset.wb-card { padding: 20px; }
 .wb-app .logged-label { color: #64766d; }
 .wb-app .stored-email { color: #214c3f; overflow-wrap: anywhere; }
 .wb-app .device-card.active { background: #edf4e6; }
+.mt-update { display: grid; gap: 12px; }
+.mt-update p, .mt-update label { font-size: 13px; margin: 0; }
+.mt-row { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; }
+.mt-date { flex: 1 1 160px; border-radius: 12px; background: #edf4ee; padding: 14px; font-size: 12px; }
+.mt-date strong { display: block; margin: 4px 0; font-size: 20px; }
